@@ -1,7 +1,8 @@
 from django.views.generic import ListView
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
-from .models import Project
+from django.http import JsonResponse
+from .models import Project, Favorite
 from .forms import ProjectForm
 
 class ProjectListView(ListView):
@@ -25,8 +26,19 @@ def create_project(request):
             project = form.save(commit=False)
             project.author = request.user
             project.save()
-            # ИСПРАВЛЕНО: Убран 'projects:'
             return redirect('project_list')
     else:
         form = ProjectForm()
     return render(request, 'projects/create-project.html', {'form': form})
+
+@login_required
+def toggle_favorite(request, project_id):
+    if request.method == 'POST':
+        project = get_object_or_404(Project, id=project_id)
+        favorite, created = Favorite.objects.get_or_create(user=request.user, project=project)
+        
+        if not created:
+            favorite.delete()
+            return JsonResponse({'status': 'removed'})
+        return JsonResponse({'status': 'added'})
+    return JsonResponse({'status': 'error'}, status=400)
