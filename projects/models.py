@@ -1,36 +1,42 @@
 from django.db import models
-from django.contrib.auth import get_user_model
-from users.models import Skill
+from django.conf import settings
 
-User = get_user_model()
 
 class Project(models.Model):
-    STATUS_CHOICES = (
-        ('open', 'Открытый'),
-        ('closed', 'Закрытый'),
+    STATUS_OPEN = 'open'
+    STATUS_CLOSED = 'closed'
+    STATUS_CHOICES = [
+        (STATUS_OPEN, 'Open'),
+        (STATUS_CLOSED, 'Closed'),
+    ]
+
+    name = models.CharField(max_length=200, verbose_name='Название проекта')
+    description = models.TextField(blank=True, null=True, verbose_name='Описание проекта')
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='owned_projects',
+        verbose_name='Автор проекта',
     )
-    name = models.CharField(max_length=100)
-    description = models.TextField(blank=True, null=True)
-    github_link = models.URLField(blank=True, null=True)
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='open')
-    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='projects')
-    participants = models.ManyToManyField(User, blank=True, related_name='participated_projects')
-    skills = models.ManyToManyField(Skill, blank=True, related_name='projects')
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Дата создания')
+    github_url = models.URLField(blank=True, null=True, verbose_name='Ссылка на GitHub')
+    status = models.CharField(
+        max_length=6,
+        choices=STATUS_CHOICES,
+        default=STATUS_OPEN,
+        verbose_name='Статус',
+    )
+    participants = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name='participated_projects',
+        verbose_name='Участники проекта',
+    )
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = 'Проект'
+        verbose_name_plural = 'Проекты'
 
     def __str__(self):
         return self.name
-
-
-class Favorite(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='favorites')
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='favorited_by')
-
-    class Meta:
-        unique_together = ('user', 'project')
-
-    def __str__(self):
-        return f'{self.user.username} -> {self.project.name}'
